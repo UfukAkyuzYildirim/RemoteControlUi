@@ -1,0 +1,16 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Expo: Start (LAN)",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "start:lan"],
+      "options": {
+        "cwd": "${workspaceFolder}/RemoteControlUI"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    }
+  ]
+}

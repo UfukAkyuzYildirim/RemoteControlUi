@@ -1,98 +1,181 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, TextInput } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export default function HomeScreen() {
+function normalizeBaseUrl(input: string) {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `http://${trimmed}`;
+  return withScheme.replace(/\/+$/, '');
+}
+
+export default function SetupScreen() {
+  const colorScheme = useColorScheme();
+  const theme = Colors[colorScheme ?? 'light'];
+
+  const [deviceBaseUrl, setDeviceBaseUrl] = useState('http://192.168.4.1:8088');
+  const [ssid, setSsid] = useState('');
+  const [password, setPassword] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const endpoint = useMemo(() => {
+    const base = normalizeBaseUrl(deviceBaseUrl);
+    return base ? `${base}/wifi/config` : '';
+  }, [deviceBaseUrl]);
+
+  async function onSubmit() {
+    const base = normalizeBaseUrl(deviceBaseUrl);
+    if (!base) {
+      Alert.alert('Eksik bilgi', 'Cihaz adresi/IP girmen gerekiyor.');
+      return;
+    }
+    if (!ssid.trim()) {
+      Alert.alert('Eksik bilgi', 'WiFi adını (SSID) girmen gerekiyor.');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`${base}/wifi/config`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ssid: ssid.trim(), pass: password }),
+      });
+
+      if (res.ok) {
+        Alert.alert('Başarılı', 'WiFi bilgileri kaydedildi. Cihaz restart olacak.');
+        return;
+      }
+
+      const text = await res.text().catch(() => '');
+      const message = text || `HTTP ${res.status}`;
+      Alert.alert('Hata', message);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      Alert.alert('Bağlantı hatası', msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">WiFi Setup</ThemedText>
+        <ThemedText style={styles.subTitle}>
+          ESP8266 cihazını ağa almak için SSID/şifre gönder.
         </ThemedText>
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
+      <ThemedView style={styles.card}>
+        <ThemedText type="defaultSemiBold">Cihaz adresi</ThemedText>
+        <ThemedText style={styles.helperText}>
+          Setup AP: 192.168.4.1:8088 · STA (normal): ir-gateway.local:8088
         </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
+        <TextInput
+          value={deviceBaseUrl}
+          onChangeText={setDeviceBaseUrl}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+          placeholder="http://192.168.4.1:8088"
+          placeholderTextColor={theme.icon}
+          style={[styles.input, { borderColor: theme.icon, color: theme.text }]}
+        />
+
+        <ThemedText type="defaultSemiBold" style={styles.fieldTitle}>
+          WiFi adı (SSID)
         </ThemedText>
+        <TextInput
+          value={ssid}
+          onChangeText={setSsid}
+          autoCapitalize="none"
+          autoCorrect={false}
+          placeholder="YOUR_WIFI"
+          placeholderTextColor={theme.icon}
+          style={[styles.input, { borderColor: theme.icon, color: theme.text }]}
+        />
+
+        <ThemedText type="defaultSemiBold" style={styles.fieldTitle}>
+          WiFi şifresi
+        </ThemedText>
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          placeholder="(boş olabilir)"
+          placeholderTextColor={theme.icon}
+          style={[styles.input, { borderColor: theme.icon, color: theme.text }]}
+        />
+
+        <Pressable
+          onPress={onSubmit}
+          disabled={isSubmitting}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: theme.tint, opacity: isSubmitting ? 0.6 : pressed ? 0.85 : 1 },
+          ]}>
+          {isSubmitting ? (
+            <ActivityIndicator />
+          ) : (
+            <ThemedText type="defaultSemiBold" style={[styles.buttonText, { color: theme.background }]}>
+              WiFi Ayarla
+            </ThemedText>
+          )}
+        </Pressable>
+
+        <ThemedText style={styles.helperText}>
+          Not: Bu işlemin çalışması için telefonun, cihazın “Setup AP” WiFi ağına bağlı olması
+          gerekir.
+        </ThemedText>
+
+        <ThemedText style={styles.endpointText}>Endpoint: {endpoint || '-'}</ThemedText>
       </ThemedView>
-    </ParallaxScrollView>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    padding: 16,
+    gap: 12,
+  },
+  header: {
+    gap: 6,
+  },
+  subTitle: {
+    opacity: 0.8,
+  },
+  card: {
+    gap: 8,
+  },
+  fieldTitle: {
+    marginTop: 8,
+  },
+  helperText: {
+    opacity: 0.75,
+  },
+  endpointText: {
+    opacity: 0.6,
+    marginTop: 6,
+  },
+  input: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  button: {
+    borderRadius: 12,
+    paddingVertical: 12,
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    marginTop: 10,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  buttonText: {
   },
 });

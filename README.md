@@ -25,6 +25,40 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
+## Workspace notes (this repo)
+
+This app is intended to be the mobile UI for the ESP8266 IR Gateway project under:
+
+- `Esp32/ESP32-Projects/ESP8266_IRReciever`
+
+### Using Expo Go (recommended for development)
+
+1. Install **Expo Go** on your phone (Android/iOS)
+2. Make sure your phone and this computer are on the same WiFi network
+3. Run:
+
+    ```bash
+    npm run start
+    ```
+
+4. Scan the QR code from the Expo CLI output
+
+### ESP8266 IR Gateway HTTP API (for later)
+
+Default port: `8088`
+
+Base URL examples:
+- Setup AP mode: `http://192.168.4.1:8088`
+- STA (normal) mode (mDNS): `http://ir-gateway.local:8088`
+
+- `GET /status` -> device state (ip, STA/AP mode, learning, buffer_count)
+- `POST /wifi/config` -> set WiFi credentials (JSON: `{ "ssid": "...", "pass": "..." }`) and restart
+- `GET /ir/learn` -> start learning mode (30s timeout)
+- `GET /ir/data` -> returns captured signals (then clears buffer + exits learning)
+- `POST /ir/send` -> send IR
+   - RAW: `{ "raw_data": [ ... ], "freq": 38 }`
+   - Protocol: `{ "protocol_id": 3, "value": 123, "bits": 32 }`
+
 ## Get a fresh project
 
 When you're ready, run:
